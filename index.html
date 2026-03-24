@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>R6 Rank Roll (Clean)</title>
+<style>
+body{margin:0;background:transparent;overflow:hidden;font-family:Arial}
+#container{width:600px;height:150px;margin:auto;position:relative;border:6px solid black;overflow:hidden;background:#111}
+#track{display:flex;position:absolute;height:100%}
+.item{width:120px;height:100%;display:flex;align-items:center;justify-content:center}
+
+.shield{
+width:90px;height:100px;
+clip-path:polygon(50% 0%,90% 20%,80% 85%,50% 100%,20% 85%,10% 20%);
+background:linear-gradient(145deg,rgba(255,255,255,.5),currentColor 40%,currentColor 60%,rgba(0,0,0,.5));
+display:flex;align-items:center;justify-content:center;
+padding:5px;position:relative;overflow:hidden;
+box-shadow:inset 0 2px 6px rgba(255,255,255,.4),inset 0 -4px 10px rgba(0,0,0,.7),0 0 12px currentColor
+}
+
+.shield::after{
+content:"";
+position:absolute;top:0;left:-150%;width:40%;height:100%;
+background:linear-gradient(120deg,transparent,rgba(255,255,255,.5),transparent);
+transform:skewX(-20deg);
+animation:shimmer 4s linear infinite;
+pointer-events:none
+}
+
+@keyframes shimmer{
+0%{left:-150%}
+100%{left:200%}
+}
+
+.champion{animation:pulse 1.2s infinite}
+@keyframes pulse{
+0%{box-shadow:0 0 10px red,0 0 20px red}
+50%{box-shadow:0 0 30px red,0 0 50px red}
+100%{box-shadow:0 0 10px red,0 0 20px red}
+}
+
+.shield span{
+font-size:11px;font-weight:bold;color:white;
+background:black;padding:4px 6px;border-radius:4px;z-index:2
+}
+
+#centerLine{position:absolute;left:50%;width:4px;height:100%;background:white;transform:translateX(-50%)}
+.center .shield{transform:scale(1.3);transition:.3s}
+#result{position:absolute;bottom:-40px;width:100%;text-align:center;font-size:24px;color:white;text-shadow:2px 2px 5px black}
+</style>
+</head>
+<body>
+
+<div id="container">
+<div id="centerLine"></div>
+<div id="track"></div>
+<div id="result"></div>
+</div>
+
+<audio id="tick" src="https://assets.mixkit.co/active_storage/sfx/2571/2571-preview.mp3"></audio>
+
+<script>
+const rankData=[
+{name:"Copper V",color:"#8C4A2F",weight:10},{name:"Copper IV",color:"#8C4A2F",weight:10},{name:"Copper III",color:"#8C4A2F",weight:10},{name:"Copper II",color:"#8C4A2F",weight:10},{name:"Copper I",color:"#8C4A2F",weight:10},
+{name:"Bronze V",color:"#CD7F32",weight:8},{name:"Bronze IV",color:"#CD7F32",weight:8},{name:"Bronze III",color:"#CD7F32",weight:8},{name:"Bronze II",color:"#CD7F32",weight:8},{name:"Bronze I",color:"#CD7F32",weight:8},
+{name:"Silver V",color:"#C9D1D9",weight:6},{name:"Silver IV",color:"#C9D1D9",weight:6},{name:"Silver III",color:"#C9D1D9",weight:6},{name:"Silver II",color:"#C9D1D9",weight:6},{name:"Silver I",color:"#C9D1D9",weight:6},
+{name:"Gold V",color:"#FFD700",weight:4},{name:"Gold IV",color:"#FFD700",weight:4},{name:"Gold III",color:"#FFD700",weight:4},{name:"Gold II",color:"#FFD700",weight:4},{name:"Gold I",color:"#FFD700",weight:4},
+{name:"Platinum V",color:"#5DADE2",weight:3},{name:"Platinum IV",color:"#5DADE2",weight:3},{name:"Platinum III",color:"#5DADE2",weight:3},{name:"Platinum II",color:"#5DADE2",weight:3},{name:"Platinum I",color:"#5DADE2",weight:3},
+{name:"Emerald V",color:"#2ECC71",weight:2},{name:"Emerald IV",color:"#2ECC71",weight:2},{name:"Emerald III",color:"#2ECC71",weight:2},{name:"Emerald II",color:"#2ECC71",weight:2},{name:"Emerald I",color:"#2ECC71",weight:2},
+{name:"Diamond V",color:"#AEEFFF",weight:1},{name:"Diamond IV",color:"#AEEFFF",weight:1},{name:"Diamond III",color:"#AEEFFF",weight:1},{name:"Diamond II",color:"#AEEFFF",weight:1},{name:"Diamond I",color:"#AEEFFF",weight:1},
+{name:"Champion",color:"#FF2D2D",weight:0.3}
+];
+
+const track=document.getElementById("track");
+const tick=document.getElementById("tick");
+let spinning=false;
+
+function weightedRandom(){
+const total=rankData.reduce((s,r)=>s+r.weight,0);
+let rand=Math.random()*total;
+for(let r of rankData){if(rand<r.weight)return r;rand-=r.weight}
+}
+
+function generateTrack(){
+track.innerHTML="";
+for(let i=0;i<120;i++){
+const r=weightedRandom();
+const div=document.createElement("div");
+div.className="item";
+
+const shield=document.createElement("div");
+shield.className="shield";
+shield.style.color=r.color;
+shield.style.border="6px solid "+r.color;
+
+if(r.name==="Champion") shield.classList.add("champion");
+
+const text=document.createElement("span");
+text.innerText=r.name;
+
+shield.appendChild(text);
+div.appendChild(shield);
+track.appendChild(div);
+}
+}
+
+function spin(username="User"){
+if(spinning)return;
+spinning=true;
+
+generateTrack();
+
+const itemWidth=120;
+const centerOffset=(600/2)-(itemWidth/2);
+const stopIndex=Math.floor(Math.random()*90)+15;
+const stopPosition=(stopIndex*itemWidth)-centerOffset;
+
+const duration=5000;
+let start=null;
+let lastTick=0;
+
+function animate(ts){
+if(!start)start=ts;
+let progress=ts-start;
+let t=progress/duration;
+if(t>1)t=1;
+
+let ease=1-Math.pow(1-t,3);
+let current=ease*stopPosition;
+track.style.transform="translateX("+(-current)+"px)";
+
+if(ts-lastTick>(30+ t*120)){
+tick.currentTime=0;
+tick.play();
+lastTick=ts;
+}
+
+if(progress<duration){requestAnimationFrame(animate);} 
+else{spinning=false;showResult(username,stopIndex);} }
+
+requestAnimationFrame(animate);
+}
+
+function showResult(username,index){
+const items=document.querySelectorAll(".item");
+items.forEach(i=>i.classList.remove("center"));
+const selected=items[index];
+selected.classList.add("center");
+const text=selected.querySelector("span").innerText;
+document.getElementById("result").innerText=username+" got "+text+"!";
+}
+
+window.triggerSpin=function(name){spin(name)};
+window.addEventListener("click",()=>triggerSpin("TestUser"));
+</script>
+
+</body>
+</html>
